@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>จับของขวัญปีใหม่ — ระบบลงทะเบียนคิวและจับฉลาก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Sarabun:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="app-header">
+    <h1>🏗️ แลกของขวัญปีใหม่ แผนกวิชาช่างก่อสร้าง-โยธา</h1>
+    <p class="subtitle">ลงทะเบียนคิว พร้อมระบบจับฉลาก</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="register">ลงทะเบียน</button>
+    <button class="tab" data-tab="queue">ดูคิวทั้งหมด</button>
+    <button class="tab" data-tab="draw">จับฉลาก (คิว)</button>
+    <button class="tab" data-tab="central">จับรางวัลส่วนกลาง</button>
+    <button class="tab tab-admin" data-tab="admin">จัดการระบบ</button>
+  </nav>
+
+  <main class="panels">
+
+    <!-- ========== Panel: ลงทะเบียน ========== -->
+    <section id="panel-register" class="panel active">
+      <div class="card">
+        <h2>ลงทะเบียนเข้าร่วมกิจกรรม</h2>
+        <p class="hint">กรอกชื่อ-นามสกุลของท่าน ระบบจะออกเลขคิวให้โดยอัตโนมัติ</p>
+
+        <form id="form-register" class="form">
+          <div class="form-row">
+            <label class="form-label">ชื่อ-นามสกุล <span class="required">*</span></label>
+            <input type="text" id="input-name" placeholder="เช่น สมชาย ใจดี" required maxlength="60">
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">ประเภทผู้เข้าร่วม <span class="required">*</span></label>
+            <select id="input-reg-type" class="form-select" required>
+              <option value="">-- เลือกประเภท --</option>
+              <option value="student">นักเรียน (รหัสขึ้นต้นด้วย S)</option>
+              <option value="teacher">ครู / บุคลากร (รหัสขึ้นต้นด้วย T)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">แผนกวิชา (ไม่บังคับ)</label>
+            <input type="text" id="input-dept" list="dept-list" placeholder="เช่น แผนกวิชาช่างก่อสร้าง-โยธา" maxlength="40">
+            <datalist id="dept-list">
+              <option value="แผนกวิชาช่างก่อสร้าง-โยธา">
+              <option value="แผนกวิชาช่างไฟฟ้า">
+              <option value="แผนกวิชาช่างกล">
+              <option value="แผนกวิชาช่างยนต์">
+              <option value="แผนกวิชาคอมพิวเตอร์">
+              <option value="แผนกวิชาโรงงานและอุตสาหกรรม">
+              <option value="แผนกวิชาเทคโนโลยีสารสนเทศ">
+              <option value="อื่นๆ">
+            </datalist>
+          </div>
+
+          <div class="form-row">
+            <label class="form-label">ชั้นเรียน (ไม่บังคับ)</label>
+            <input type="text" id="input-class" list="class-list" placeholder="เช่น ปวช.3/2" maxlength="20">
+            <datalist id="class-list">
+              <option value="ปวช.1/1">
+              <option value="ปวช.1/2">
+              <option value="ปวช.2/1">
+              <option value="ปวช.2/2">
+              <option value="ปวช.3/1">
+              <option value="ปวช.3/2">
+              <option value="ปวส.1/1">
+              <option value="ปวส.1/2">
+              <option value="อื่นๆ">
+            </datalist>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="btn-register">ลงทะเบียนและรับคิว</button>
+        </form>
+
+        <div id="register-result" class="result-box hidden" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- ========== Panel: ดูคิวทั้งหมด ========== -->
+    <section id="panel-queue" class="panel">
+      <div class="card">
+        <div class="panel-header">
+          <h2>คิวผู้เข้าร่วมทั้งหมด</h2>
+          <span class="badge" id="badge-queue-count">0</span> คน
+        </div>
+
+        <div class="table-wrap">
+          <table id="table-queue">
+            <thead>
+              <tr>
+                <th>เลขคิว</th>
+                <th>ชื่อ-นามสกุล</th>
+                <th>แผนกวิชา</th>
+                <th>ชั้นเรียน</th>
+                <th>สถานะ</th>
+                <th>ของรางวัลที่จับได้</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-queue"></tbody>
+          </table>
+        </div>
+
+        <p id="queue-empty" class="empty-msg hidden">ยังไม่มีผู้ลงทะเบียนในระบบ</p>
+      </div>
+    </section>
+
+    <!-- ========== Panel: แลกของขวัญ ========== -->
+    <section id="panel-draw" class="panel">
+      <div class="card">
+        <h2>🔄 แลกของขวัญ (จับฉลากร่วมกัน)</h2>
+        <p class="hint">จับฉลากแบบต่อเนื่อง ไม่ระบุของรางวัลล่วงหน้า ครูและนักเรียนจับร่วมกัน วนไปเรื่อยจนครบทุกคน</p>
+
+        <div id="gift-exchange-ctrl" class="controls">
+          <button class="btn btn-primary btn-lg" id="btn-gift-start">เริ่มจับฉลากแลกของขวัญ</button>
+          <button class="btn btn-primary" id="btn-gift-draw" disabled>จับฉลากคนต่อไป</button>
+          <button class="btn btn-outline" id="btn-gift-reset">รีเซ็ตการแลกของขวัญ</button>
+        </div>
+
+        <div id="gift-exchange-current" class="hidden mt">
+          <div class="form-label">ผู้จับฉลากคนปัจจุบัน</div>
+          <div style="font-size:1.25rem; font-weight:700; color:var(--primary);" id="gift-current-name">—</div>
+          <div style="font-size:0.95rem; color:var(--text-muted);" id="gift-current-code">รหัส: —</div>
+        </div>
+
+        <div id="gift-exchange-result" class="result-box hidden" role="alert"></div>
+
+        <div class="drawn-list-wrap">
+          <h3>ห่วงโซ่การแลกของขวัญ</h3>
+          <div id="list-gift-chain" class="drawn-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== Panel: จับรางวัลส่วนกลาง ========== -->
+    <section id="panel-central" class="panel">
+      <div class="card">
+        <div class="panel-header">
+          <h2>🔧 จับรางวัลส่วนกลาง (สุ่มจากทะเบียน)</h2>
+          <span class="badge" id="badge-central-count">0</span> รายการ
+        </div>
+
+        <p class="hint">สุ่มผู้โชคดีจากผู้ลงทะเบียนทั้งหมด พร้อมสุ่มรางวัล แต่ละคนจะได้รางวัลเพียงครั้งเดียว และรางวัลแต่ละรายการจะแจกเพียงครั้งเดียว</p>
+
+        <div class="central-stats">
+          <div class="stat-box">
+            <div class="stat-value" id="stat-remaining-people">0</div>
+            <div class="stat-label">คนที่ยังไม่ได้รางวัล</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-remaining-prizes">0</div>
+            <div class="stat-label">รางวัลที่ยังไม่ถูกแจก</div>
+          </div>
+        </div>
+
+        <div class="draw-actions">
+          <button class="btn btn-primary" id="btn-central-draw">สุ่มรางวัลให้คนถัดไป</button>
+          <button class="btn btn-outline" id="btn-central-reset">รีเซ็ตรางวัลส่วนกลาง</button>
+        </div>
+
+        <div id="central-result" class="result-box hidden" role="alert"></div>
+
+        <div class="drawn-list-wrap mt">
+          <h3>ประวัติรางวัลส่วนกลาง</h3>
+          <div id="list-central" class="drawn-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== Panel: จัดการระบบ ========== -->
+    <section id="panel-admin" class="panel">
+      <div class="card">
+        <h2>จัดการระบบ</h2>
+
+        <div class="admin-grid">
+          <div class="admin-box">
+            <h3>จัดการรางวัล</h3>
+            <form id="form-prize" class="form compact">
+              <div class="form-row">
+                <label class="form-label">ชื่อรางวัล</label>
+                <input type="text" id="input-prize-name" placeholder="เช่น ตุ๊กตาหมี, บัตรกำนัล 500 บาท" required>
+              </div>
+              <div class="form-row">
+                <label class="form-label">จำนวนรางวัล (ชิ้น)</label>
+                <input type="number" id="input-prize-qty" placeholder="1" min="1" value="1" required>
+              </div>
+              <button type="submit" class="btn btn-primary">เพิ่มรางวัล</button>
+            </form>
+
+            <div class="list-wrap mt">
+              <h4>รางวัลในระบบ</h4>
+              <div id="list-prizes" class="prize-list"></div>
+            </div>
+          </div>
+
+          <div class="admin-box">
+            <h3>เครื่องมือระบบ</h3>
+            <div class="admin-actions">
+              <button class="btn btn-danger" id="btn-reset-draw">รีเซ็ตการจับฉลากทั้งหมด</button>
+              <button class="btn btn-danger" id="btn-clear-all">ล้างข้อมูลทั้งหมด</button>
+            </div>
+            <div class="admin-actions mt">
+              <label class="toggle-setting">
+                <input type="checkbox" id="toggle-animation" checked>
+                <span class="toggle-slider"></span>
+                <span class="toggle-text">แสดงเอฟเฟกต์หมุนชื่อก่อนสุ่มรางวัล</span>
+              </label>
+            </div>
+            <div class="admin-actions mt">
+              <button class="btn btn-outline" id="btn-export">ส่งออกข้อมูลเป็น CSV</button>
+              <button class="btn btn-outline" id="btn-import">นำเข้าข้อมูลจากไฟล์</button>
+              <input type="file" id="input-import" accept=".csv,.json" class="hidden">
+            </div>
+            <p class="note">ข้อมูลจะถูกเก็บไว้ในเบราว์เซอร์ของเครื่องนี้ (localStorage)</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    Made with ❤️ for New Year Gift Exchange &bull; ระบบจับฉลากแบบสุ่ม
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
