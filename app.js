@@ -268,6 +268,8 @@
         els.inputDept.value = '';
         els.inputClass.value = '';
         els.inputName.focus();
+      } catch (error) {
+        // Keep entered values so the participant can retry after a connection issue.
       } finally {
         els.btnRegister.disabled = false;
       }
