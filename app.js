@@ -95,9 +95,87 @@
     inputImport: document.getElementById('input-import'),
   };
 
+  // ---------- Supabase shared participants ----------
+  const supabaseClient = (() => {
+    const config = window.SUPABASE_CONFIG;
+    const sdk = window.supabase;
+    if (!config?.url || !config?.publishableKey || !sdk?.createClient) return null;
+    return sdk.createClient(config.url, config.publishableKey);
+  })();
+
+  let participantsChannel = null;
+  let isLoadingSharedParticipants = false;
+
+  function mapParticipant(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      dept: row.dept || '—',
+      classRoom: row.class_room || '—',
+      type: row.participant_type,
+      code: row.code,
+      queueNo: Number(row.queue_no),
+      joinedAt: row.joined_at,
+      prize: row.prize || null,
+      drawnAt: row.drawn_at || null,
+    };
+  }
+
+  function setConnectionStatus(message, isError = false) {
+    const status = document.getElementById('sync-status');
+    if (!status) return;
+    status.textContent = message;
+    status.dataset.state = isError ? 'error' : 'ok';
+  }
+
+  async function refreshSharedParticipants() {
+    if (!supabaseClient || isLoadingSharedParticipants) return;
+    isLoadingSharedParticipants = true;
+    try {
+      const { data, error } = await supabaseClient
+        .from('participants')
+        .select('id,name,dept,class_room,participant_type,code,queue_no,joined_at,prize,drawn_at')
+        .order('queue_no', { ascending: true });
+      if (error) throw error;
+      state.participants = (data || []).map(mapParticipant);
+      renderQueue();
+      updateDrawButton();
+      renderGiftExchange();
+      setConnectionStatus('เชื่อมต่อฐานข้อมูลกลางแล้ว • อัปเดตข้อมูลอัตโนมัติ');
+    } catch (error) {
+      console.error('โหลดข้อมูลผู้เข้าร่วมจาก Supabase ไม่สำเร็จ', error);
+      setConnectionStatus('เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า Supabase', true);
+      showToast('ไม่สามารถโหลดคิวจากฐานข้อมูลกลางได้', 'warn');
+    } finally {
+      isLoadingSharedParticipants = false;
+    }
+  }
+
+  function subscribeParticipants() {
+    if (!supabaseClient || participantsChannel) return;
+    participantsChannel = supabaseClient
+      .channel('public:participants')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, () => {
+        refreshSharedParticipants();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') setConnectionStatus('เชื่อมต่อ Realtime แล้ว');
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setConnectionStatus('Realtime ขัดข้อง • กำลังรอการเชื่อมต่อใหม่', true);
+        }
+      });
+  }
+
   // ---------- Init ----------
-  function init() {
+  async function init() {
     loadState();
+    if (supabaseClient) {
+      setConnectionStatus('กำลังเชื่อมต่อฐานข้อมูลกลาง...');
+      await refreshSharedParticipants();
+      subscribeParticipants();
+    } else {
+      setConnectionStatus('โหมดข้อมูลในเครื่อง • ยังไม่ได้โหลด Supabase SDK/config');
+    }
     renderPrizes();
     renderQueue();
     renderDrawnList();
@@ -174,7 +252,7 @@
     });
 
     // Register form
-    els.formRegister.addEventListener('submit', (e) => {
+    els.formRegister.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = els.inputName.value.trim();
       const type = els.inputRegType.value;
@@ -182,12 +260,17 @@
       const classRoom = els.inputClass.value.trim();
       if (!name || !type) return;
 
-      registerParticipant(name, dept, classRoom, type);
-      els.inputName.value = '';
-      els.inputRegType.value = '';
-      els.inputDept.value = '';
-      els.inputClass.value = '';
-      els.inputName.focus();
+      els.btnRegister.disabled = true;
+      try {
+        await registerParticipant(name, dept, classRoom, type);
+        els.inputName.value = '';
+        els.inputRegType.value = '';
+        els.inputDept.value = '';
+        els.inputClass.value = '';
+        els.inputName.focus();
+      } finally {
+        els.btnRegister.disabled = false;
+      }
     });
 
     // Queue re-render on show (safe guard)
@@ -248,7 +331,33 @@
   }
 
   // ---------- Registration ----------
-  function registerParticipant(name, dept, classRoom, type) {
+  async function registerParticipant(name, dept, classRoom, type) {
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient.rpc('register_participant', {
+          p_name: name,
+          p_type: type,
+          p_dept: dept || '',
+          p_class_room: classRoom || '',
+        });
+        if (error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) throw new Error('ฐานข้อมูลไม่ได้ส่งข้อมูลคิวกลับมา');
+        const participant = mapParticipant(row);
+        state.participants.push(participant);
+        state.participants.sort((a, b) => a.queueNo - b.queueNo);
+        renderQueue();
+        updateDrawButton();
+        showRegistrationResult(participant);
+        showToast('บันทึกข้อมูลลงฐานข้อมูลกลางเรียบร้อย', 'success');
+        return participant;
+      } catch (error) {
+        console.error('ลงทะเบียนผ่าน Supabase ไม่สำเร็จ', error);
+        showToast(error.message || 'ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่', 'warn');
+        throw error;
+      }
+    }
+
     const prefix = type === 'student' ? 'S' : 'T';
     const sameTypeCount = state.participants.filter((p) => p.type === type).length;
     const code = prefix + String(sameTypeCount + 1).padStart(3, '0');
@@ -270,6 +379,12 @@
     renderQueue();
     updateDrawButton();
 
+    showRegistrationResult(participant);
+    return participant;
+  }
+
+  function showRegistrationResult(participant) {
+    const { name, code, type, dept, classRoom } = participant;
     // Show result card
     els.registerResult.classList.remove('hidden');
     els.registerResult.innerHTML = `
